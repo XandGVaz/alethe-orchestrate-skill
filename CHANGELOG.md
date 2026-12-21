@@ -61,9 +61,10 @@ Added:
 - OpenCode Go quota: every `usage` (and every finished OpenCode worker) reads the local
   `opencode api GET /api/experimental/usage/limits`, with zero tokens, and maps `rolling` to `5h`,
   `weekly` to `week` and `monthly` to `month`. OpenCode then counts in quota guards, `quotaForecast`
-  and passive mode like Codex and Claude, instead of being unknown on every wave. It needs an OpenCode
-  account sign-in (`opencode auth login`, provider OpenCode, method OpenCode account); the Go API key
-  alone returns no limits. `ALETHE_OPENCODE_QUOTA=off` skips the call.
+  and passive mode like Codex and Claude, and the playbooks editor shows it, instead of being unknown
+  on every wave. It needs an OpenCode account sign-in (`opencode auth login`, provider OpenCode,
+  method OpenCode account); the Go API key alone returns no limits. `ALETHE_OPENCODE_QUOTA=off`
+  skips the call.
 - `prices.json` lists OpenCode models for `models` and `dry-run` estimates: 89 OpenCode Zen models
   (`opencode/opencode/*`, from the Zen price table; free models at 0) and 23 OpenCode Go models
   (`opencode/opencode-go/*`, from each model vendor's own price page; Go Plus and Go Teams share
