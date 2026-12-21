@@ -10,7 +10,9 @@ Fixed:
 - `usage` said only `missing: true` for a provider with no quota reading, which a lead read as
   "not installed" and routed work away from an installed CLI. A missing reading now carries
   `missingMeans` (no quota reading, not whether the CLI is installed; see `probe`) and
-  `missingReason` (what to run or sign in to), and the summary line says "no quota reading".
+  `missingReason` (what to run or sign in to; for OpenCode the actual cause: not on PATH, no account
+  sign-in, no Go subscription, a timeout or a CLI without the limits route), and the summary line
+  says "no quota reading".
 - `gemini-4-argon` used the Batch price ($2/$10); Google's Standard price is $4/$20.
 - The playbooks editor keeps every routing preset: `routing.presets` holds Economy, Balanced and
   Performance next to the active one in `basedOn`, `roles` and `rules`, and the editor loads them
