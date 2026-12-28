@@ -7,12 +7,6 @@ Alethe installs and updates the skill by that number.
 
 Fixed:
 
-- `usage` said only `missing: true` for a provider with no quota reading, which a lead read as
-  "not installed" and routed work away from an installed CLI. A missing reading now carries
-  `missingMeans` (no quota reading, not whether the CLI is installed; see `probe`) and
-  `missingReason` (what to run or sign in to; for OpenCode the actual cause: not on PATH, no account
-  sign-in, no Go subscription, a timeout or a CLI without the limits route), and the summary line
-  says "no quota reading".
 - `gemini-4-argon` used the Batch price ($2/$10); Google's Standard price is $4/$20.
 - The playbooks editor keeps every routing preset: `routing.presets` holds Economy, Balanced and
   Performance next to the active one in `basedOn`, `roles` and `rules`, and the editor loads them
@@ -37,6 +31,12 @@ Fixed:
   totals the providers report for the whole conversation, so a resumed worker was charged for the earlier turns
   again. The earlier total is read from the same orchestration folder; when it is not there the reported value is
   kept (never lower) and `resumeIncrement` in `outcome.json` is `unconfirmed`. Other providers are not adjusted.
+- `usage` said only `missing: true` for a provider with no quota reading, which a lead read as
+  "not installed" and routed work away from an installed CLI. A missing reading now carries
+  `missingMeans` (no quota reading, not whether the CLI is installed; see `probe`) and
+  `missingReason` (what to run or sign in to; for OpenCode the actual cause: not on PATH, no account
+  sign-in, no Go subscription, a timeout or a CLI without the limits route), and the summary line
+  says "no quota reading".
 
 Changed:
 
@@ -60,13 +60,6 @@ Changed:
 
 Added:
 
-- OpenCode Go quota: every `usage` (and every finished OpenCode worker) reads the local
-  `opencode api GET /api/experimental/usage/limits`, with zero tokens, and maps `rolling` to `5h`,
-  `weekly` to `week` and `monthly` to `month`. OpenCode then counts in quota guards, `quotaForecast`
-  and passive mode like Codex and Claude, and the playbooks editor shows it, instead of being unknown
-  on every wave. It needs an OpenCode account sign-in (`opencode auth login`, provider OpenCode,
-  method OpenCode account); the Go API key alone returns no limits. `ALETHE_OPENCODE_QUOTA=off`
-  skips the call.
 - `prices.json` lists OpenCode models for `models` and `dry-run` estimates: 89 OpenCode Zen models
   (`opencode/opencode/*`, from the Zen price table; free models at 0) and 23 OpenCode Go models
   (`opencode/opencode-go/*`, from each model vendor's own price page; Go Plus and Go Teams share
@@ -80,6 +73,13 @@ Added:
   `OPENCODE_CONFIG_CONTENT` with `run --standalone`, Copilot through `--deny-tool` and
   `--excluded-tools`), subagents off, resume, denials in `permissionDenials`, OpenCode tokens and
   cost, and Copilot `premiumRequests` (#21).
+- OpenCode Go quota: every `usage` (and every finished OpenCode worker) reads the local
+  `opencode api GET /api/experimental/usage/limits`, with zero tokens, and maps `rolling` to `5h`,
+  `weekly` to `week` and `monthly` to `month`. OpenCode then counts in quota guards, `quotaForecast`
+  and passive mode like Codex and Claude, and the playbooks editor shows it, instead of being unknown
+  on every wave. It needs an OpenCode account sign-in (`opencode auth login`, provider OpenCode,
+  method OpenCode account); the Go API key alone returns no limits. `ALETHE_OPENCODE_QUOTA=off`
+  skips the call.
 - Workers can name an adapter from the playbooks file as their provider (`provider: "kiro"`);
   the tier's model and effort go through its `modelFlag` and `effortFlag`. `scaffold --provider`
   accepts adapter ids (#21).
