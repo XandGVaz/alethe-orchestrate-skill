@@ -1429,11 +1429,17 @@ def usage_payload(
     readings: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     current = now or dt.datetime.now(dt.timezone.utc)
+    errors: Dict[str, str] = {}
     opencode_missing = None
     if refresh:
-        save_usage(policy_path, codex_quota())
+        quota = codex_quota()
+        save_usage(policy_path, quota)
+        if quota is None:
+            errors["codex"] = "no rate_limits in the newest Codex session files"
         opencode_reading, opencode_missing = read_opencode_quota_with_reason()
         save_usage(policy_path, opencode_reading)
+        if opencode_missing and opencode_missing != "disabled":
+            errors["opencode"] = OPENCODE_MISSING_REASONS[opencode_missing]
     threshold, stop = quota_thresholds(policy_path)
     readings = saved_usage(policy_path) if readings is None else readings
     providers = {}
@@ -1464,6 +1470,8 @@ def usage_payload(
             if provider == "opencode" and opencode_missing:
                 hint = OPENCODE_MISSING_REASONS[opencode_missing]
             providers[provider]["missingReason"] = hint
+        if provider in errors and windows:
+            providers[provider]["refreshError"] = errors[provider]
     return {"version": 1, "criticalThreshold": threshold, "stopAt": stop,
             "cachePath": str(policy_path.with_name(USAGE_FILE)), "providers": providers}
 
@@ -1489,11 +1497,18 @@ def editor_usage(usage: Dict[str, Any], providers: Sequence[str], now: Optional[
         if provider not in providers or reading.get("missing", True):
             continue
         windows = reading["windows"]
-        entry: Dict[str, Any] = {key: round(windows[name]["usedPercent"]) if name in windows else 0 for name, key in keys.items()}
+        entry: Dict[str, Any] = {key: round(windows[name]["usedPercent"]) for name, key in keys.items()
+                                 if name in windows and not windows[name]["reset"]}
         cycle = windows.get("week") or windows.get("month")
         reset = timestamp(cycle["resetsAt"]) if cycle and not cycle["reset"] else None
         entry["reset"] = max(1, math.ceil((reset - current).total_seconds() / 3600)) if reset else None
         entry["expires"] = None
+        entry["observedAt"] = timestamp(reading["observedAt"]).isoformat()
+        expired = [key for name, key in keys.items() if name in windows and windows[name]["reset"]]
+        if expired:
+            entry["expired"] = expired
+        if "refreshError" in reading:
+            entry["refreshError"] = reading["refreshError"]
         live[provider] = entry
     return live
 
@@ -1504,11 +1519,13 @@ def script_safe(text: str) -> str:
 
 def write_editor(policy_path: Path, target: Optional[Path] = None) -> Dict[str, Any]:
     text, parsed = loaded_playbooks(policy_path)
+    usage_error = None
     try:
         usage = editor_usage(usage_payload(policy_path), parsed.get("providers", []))
-    except PlanError:
-        # a broken usage cache only drops the live quota preset
+    except PlanError as error:
+        # a broken usage cache only drops the live quota readings
         usage = {}
+        usage_error = str(error)
     try:
         models = load_prices(policy_path)["models"]
         prices = {key: {"input": entry["input"], "output": entry["output"]} for key, entry in models.items()}
@@ -1524,7 +1541,10 @@ def write_editor(policy_path: Path, target: Optional[Path] = None) -> Dict[str, 
     path = (target or policy_path.with_name(EDITOR_FILE)).expanduser().resolve()
     atomic_write_text(path, page)
     return {"path": str(path), "playbooks": str(effective_playbooks_path(policy_path)),
-            "saveTo": str(user_playbooks_path(policy_path)), "liveUsage": sorted(usage)}
+            "saveTo": str(user_playbooks_path(policy_path)),
+            "liveUsage": sorted(provider for provider, entry in usage.items()
+                                if any(key in entry for key in EDITOR_WINDOWS[provider].values())),
+            **({"usageError": usage_error} if usage_error else {})}
 
 
 REPORT_TEMPLATE = EDITOR_TEMPLATE.with_name("report.html")
@@ -1699,6 +1719,8 @@ def usage_summary(payload: Dict[str, Any]) -> List[str]:
             parts.append(f"{name} {window['usedPercent']:g}% (reset passed)" if window["reset"]
                          else f"{name} {window['usedPercent']:g}% (resets {reset})")
         detail = "; ".join(parts) if parts else "no quota reading (not whether the CLI is installed)"
+        if "refreshError" in reading:
+            detail += f"; refresh failed: {reading['refreshError']}"
         flags = [name for name in ("low", "blocked", "stale") if reading[name]]
         lines.append(f"Usage {provider}: {detail}" + (f" [{', '.join(flags)}]" if flags else ""))
     return lines
